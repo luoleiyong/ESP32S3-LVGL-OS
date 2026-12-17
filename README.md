@@ -1,10 +1,29 @@
+<div align="center">
+
 # ESP32-S3 LVGL 智能控制面板
 
-基于 **ESP32-S3 + ST7735S 1.8" 128×160 TFT + 五向摇杆** 的 LVGL 8.3 嵌入式小系统，白底浅色主题，支持 Wi-Fi 配网、天气、小游戏、在线升级（OTA）等。
+**基于 ESP32-S3 + ST7735S 1.8" 128×160 TFT + 五向摇杆的 LVGL 8.3 嵌入式小系统 · 白底浅色主题 · 摇杆二维导航 · 天气 / 小游戏 / OTA 远程升级**
+
+[![MCU](https://img.shields.io/badge/MCU-ESP32--S3-E7352C?logo=espressif&logoColor=white)](https://www.espressif.com)
+[![LVGL](https://img.shields.io/badge/LVGL-8.3.11-3B82F6)](https://lvgl.io)
+[![Display](https://img.shields.io/badge/Display-ST7735S%20128%C3%97160-0EA5E9)](docs/ui-preview.png)
+[![IDE](https://img.shields.io/badge/IDE-Arduino-00979D?logo=arduino&logoColor=white)](https://www.arduino.cc)
+[![Version](https://img.shields.io/badge/version-1.1.0-7C3AED)](https://github.com/luoleiyong/ESP32S3-LVGL-OS)
+[![License](https://img.shields.io/badge/license-MIT-success)](./LICENSE)
 
 ![UI 预览](docs/ui-preview.png)
 
-> 预览图由 `docs/ui-preview.html` 按 `ui_common.h` 的颜色令牌与各页面布局代码 1:1 渲染生成，非概念图。
+<sub>预览图由 <code>docs/ui-preview.html</code> 按 <code>ui_common.h</code> 的颜色令牌与各页面布局代码 1:1 渲染生成，非概念图</sub>
+
+</div>
+
+---
+
+## 这是什么
+
+一个跑在 1.8 寸小屏上的「掌上小系统」：ESP32-S3 驱动 ST7735S 128×160 TFT，用五向摇杆完成全部导航，
+界面基于 LVGL 8.3 手写，白底浅色主题、四套强调色可切换。除了调背光、配网、看时间天气，
+还内置贪吃蛇、打砖块、像素鸟和骰子，并支持浏览器上传固件在线升级。
 
 ## 功能
 
@@ -14,7 +33,7 @@
 | 💡 背光 | PWM 调光，手动 / Web 端实时调节 |
 | 📶 网络 | AP 配网热点 + 设备端扫描 / 输入法配网 + Web 配网，mDNS |
 | 🌤 天气 | IP 自动定位当前城市，未来 5 天预报（Open-Meteo，免费无 Key） |
-| 🕒 时钟 | NTP 同步、模拟表盘 |
+| 🕒 时钟 | NTP 同步、数字时钟、秒进度条 |
 | ⏱ 秒表 | 启动 / 暂停 / 计次 / 清零 |
 | 🎲 骰子 | 摇一摇 3D 感滚动动画 |
 | 🐍 贪吃蛇 | 摇杆转向 + 计分 + 最高分 |
@@ -118,7 +137,7 @@ ESP32S3_LVGL_OS/
 ├── backlight.cpp/.h      # PWM 背光
 ├── ui_font_16.c          # 中文字库（Noto Sans SC 16px，4bpp）
 ├── setup/                # lv_conf.h、User_Setup.h、font_symbols.txt
-└── docs/ui-preview.jpg   # UI 预览图
+└── docs/                 # UI 预览图 ui-preview.png 与渲染源 ui-preview.html
 ```
 
 ## 修改界面文案后
