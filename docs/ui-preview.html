@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ESP32-S3 LVGL OS · UI Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1200px; overflow: hidden; }
+  body {
+    background: linear-gradient(160deg, #eef2f7 0%, #f8fafc 52%, #e8eef5 100%);
+    font-family: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #0f172a;
+    padding: 52px 78px 0;
+  }
+  header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 30px; }
+  .eyebrow { font-size: 15px; letter-spacing: 2.4px; color: #0f766e; font-weight: 600; text-transform: uppercase; margin-bottom: 8px; }
+  h1 { font-size: 40px; font-weight: 700; letter-spacing: .5px; }
+  .sub { font-size: 17px; color: #64748b; margin-top: 10px; }
+  .badges { display: flex; gap: 10px; padding-bottom: 6px; }
+  .badge {
+    font-size: 14px; color: #0f766e; background: #ccfbf1; border: 1px solid #5eead4;
+    padding: 6px 15px; border-radius: 999px; font-weight: 500;
+  }
+  .grid { display: grid; grid-template-columns: repeat(5, 320px); gap: 32px 44px; justify-content: space-between; }
+  .cell { display: flex; flex-direction: column; align-items: center; }
+  .device {
+    position: relative; width: 320px; height: 400px; border-radius: 22px; overflow: hidden; background: #fff;
+    box-shadow: 0 0 0 1px #d8e0ea, 0 22px 46px -16px rgba(15, 23, 42, .30), 0 4px 10px rgba(15, 23, 42, .06);
+  }
+  .vp { position: absolute; inset: 0; overflow: hidden; border-radius: 22px; }
+  .cap { margin-top: 13px; display: flex; align-items: baseline; gap: 8px; }
+  .cap b { font-size: 17px; font-weight: 600; }
+  .cap span { font-size: 13px; color: #94a3b8; }
+
+  /* ---------- 128x160 屏幕坐标系（2.5x 放大） ---------- */
+  .scr {
+    position: absolute; left: 0; top: 0; width: 128px; height: 160px; background: #fff; color: #151A20;
+    transform: scale(2.5); transform-origin: top left; overflow: hidden;
+    font-size: 16px; line-height: 1; -webkit-font-smoothing: antialiased;
+  }
+  .topbar { position: absolute; left: 0; top: 0; width: 128px; height: 24px; background: #fff; border-bottom: 1px solid #E3E7EC; }
+  .back {
+    position: absolute; left: 6px; top: 2px; width: 26px; height: 20px; border-radius: 7px;
+    background: #F1F3F6; border: 1px solid #E3E7EC; display: flex; align-items: center; justify-content: center;
+  }
+  .ttl { position: absolute; left: 38px; top: 4px; font-size: 16px; line-height: 16px; }
+  .ttl.noback { left: 6px; }
+  .dot { position: absolute; right: 6px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: #2DD4BF; }
+  .content { position: absolute; left: 0; top: 24px; width: 128px; height: 136px; padding: 6px; }
+  .btn {
+    width: 34px; height: 24px; border-radius: 8px; background: #F1F3F6; border: 1px solid #E3E7EC;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .rowbox {
+    width: 100%; height: 22px; border-radius: 8px; background: #fff; border: 1px solid #E3E7EC;
+    padding: 0 6px; display: flex; align-items: center; justify-content: space-between; font-size: 16px;
+  }
+  .chev { font-size: 16px; color: #6E7781; line-height: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">ESP32-S3 · ST7735S 128×160 · LVGL 8.3.11</div>
+    <h1>ESP32-S3 LVGL 智能控制面板</h1>
+    <div class="sub">白底浅色主题 · 五向摇杆二维导航 · 页面布局按代码 1:1 还原</div>
+  </div>
+  <div class="badges">
+    <span class="badge">128 × 160</span>
+    <span class="badge">LVGL 8.3.11</span>
+    <span class="badge">ESP32-S3</span>
+    <span class="badge">v1.1.0</span>
+  </div>
+</header>
+<div class="grid" id="grid"></div>
+
+<script>
+/* ================= 工具 ================= */
+const C = { TEXT:'#151A20', MUTED:'#6E7781', LINE:'#E3E7EC', SURF2:'#F1F3F6',
+            ACC:'#2DD4BF', ACC_TXT:'#0F766E', OK:'#15803D' };
+function hex2rgb(h){ h=h.replace('#',''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); }
+function mix(c1,c2,t){ const a=hex2rgb(c1), b=hex2rgb(c2); return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+function rgba(hex,a){ const [r,g,b]=hex2rgb(hex); return `rgba(${r},${g},${b},${a})`; }
+function tileBg(c){ return mix(c,'#FFFFFF',0.10); }
+
+/* ================= 24x24 代码图标（与 ui_icons.cpp 图元一致） ================= */
+function icon(id,color,bg){
+  const seg=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const ring=(cx,cy,r,w)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${w}"/>`;
+  const circ=(cx,cy,r,fill)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+  const arc=(cx,cy,r,w)=>{
+    const a1=225*Math.PI/180, a2=315*Math.PI/180;
+    const x1=(cx+r*Math.cos(a1)).toFixed(2), y1=(cy+r*Math.sin(a1)).toFixed(2);
+    const x2=(cx+r*Math.cos(a2)).toFixed(2), y2=(cy+r*Math.sin(a2)).toFixed(2);
+    return `<path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+  };
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+  let g='';
+  switch(id){
+    case 'sun':
+      g=circ(12,12,4,color);
+      dirs.forEach(([dx,dy])=>{ const d=dx&&dy; const ri=d?4:6, ro=d?6:9; g+=seg(12+dx*ri,12+dy*ri,12+dx*ro,12+dy*ro,2); });
+      break;
+    case 'wifi':
+      g=arc(12,12,10,2)+arc(12,12,7,2)+arc(12,12,4,2)+circ(12,17,2,color);
+      break;
+    case 'clock':
+      g=ring(12,12,8,2)+seg(12,12,12,7,2)+seg(12,12,16,12,2)+circ(12,12,1,color);
+      break;
+    case 'stopwatch':
+      g=ring(12,13,7,2)+`<rect x="10" y="2" width="4" height="3" rx="1" fill="${color}"/>`+seg(12,5,12,6,2)+seg(12,13,12,9,2);
+      break;
+    case 'chip':
+      g=ring(12,12,7,2);
+      for(let i=0;i<3;i++){ const p=8+i*4; g+=seg(5,p,2,p,1)+seg(19,p,22,p,1)+seg(p,5,p,2,1)+seg(p,19,p,22,1); }
+      g+=circ(12,12,2,color);
+      break;
+    case 'gear':
+      dirs.forEach(([dx,dy])=>{ g+=seg(12+dx*5,12+dy*5,12+dx*9,12+dy*9,3); });
+      g+=ring(12,12,6,3)+circ(12,12,2,bg);
+      break;
+    case 'snake':
+      g=`<polyline points="4,18 4,8 13,8 13,14 18,14" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`+circ(20,14,3,color)+circ(21,13,1,bg);
+      break;
+    case 'dice':
+      g=`<rect x="4" y="4" width="16" height="16" rx="5" fill="none" stroke="${color}" stroke-width="2"/>`
+       +[[9,9],[15,9],[12,12],[9,15],[15,15]].map(([x,y])=>circ(x,y,2,color)).join('');
+      break;
+    case 'upgrade':
+      g=seg(12,3,12,13,2)+seg(8,9,12,13,2)+seg(16,9,12,13,2)+seg(5,14,5,19,2)+seg(19,14,19,19,2)+seg(5,20,19,20,2);
+      break;
+    case 'weather':
+      g=circ(9,9,5,color);
+      dirs.forEach(([dx,dy])=>{ const d=dx&&dy; const ri=d?6:7, ro=d?8:10; g+=seg(9+dx*ri,9+dy*ri,9+dx*ro,9+dy*ro,1); });
+      g+=circ(12,16,5,bg)+circ(17,17,4,bg);
+      g+=`<rect x="9" y="15" width="12" height="6" rx="4" fill="${color}"/>`+circ(13,15,3,color)+circ(17,15,3,color);
+      break;
+    case 'brick':
+      for(let r=0;r<3;r++)for(let i=0;i<3;i++) g+=`<rect x="${3+i*6}" y="${4+r*4}" width="5" height="3" rx="1" fill="${color}"/>`;
+      g+=`<rect x="7" y="19" width="10" height="3" rx="2" fill="${color}"/>`+circ(12,15,2,color);
+      break;
+    case 'bird':
+      g=circ(11,12,7,color)+circ(14,9,3,bg)+circ(15,9,1,color)+`<rect x="17" y="12" width="4" height="3" rx="1" fill="${color}"/>`+circ(8,14,3,bg)+circ(8,14,2,color);
+      break;
+  }
+  return `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+/* ================= 16x16 天气小图标（与 app_weather.cpp 一致） ================= */
+function wi(kind){
+  const sun='#EA9C09', cloud='#94A3B8', rain='#2563EB', snow='#60A5FA';
+  const seg=(x1,y1,x2,y2,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1" stroke-linecap="round"/>`;
+  const c=(cx,cy,r,col)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/>`;
+  const rect=(x,y,w,h,rx,col)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${col}"/>`;
+  let g='';
+  if(kind===0){
+    g=c(8,8,4,sun)+seg(8,1,8,2,sun)+seg(8,14,8,15,sun)+seg(1,8,2,8,sun)+seg(14,8,15,8,sun)
+     +seg(3,3,4,4,sun)+seg(12,12,13,13,sun)+seg(12,3,13,4,sun)+seg(3,12,4,13,sun);
+  } else if(kind===1){
+    g=c(6,6,3,cloud)+c(10,5,4,cloud)+rect(4,6,9,3,1.5,cloud);
+  } else if(kind===2){
+    g=c(6,3,3,cloud)+c(10,2,4,cloud)+rect(4,3,9,3,1.5,cloud)+seg(6,11,5,14,rain)+seg(9,11,8,14,rain)+seg(12,11,11,14,rain);
+  } else {
+    g=c(6,3,3,cloud)+c(10,2,4,cloud)+rect(4,3,9,3,1.5,cloud)+c(6,12,1,snow)+c(10,13,1,snow)+c(13,11,1,snow);
+  }
+  return `<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+/* ================= 顶栏 WiFi 三段弧（18x16） ================= */
+function topWifi(level){
+  const cx=9, cy=12, radii=[4,7,10], on=C.OK, off='#DFE4EA';
+  let g='';
+  radii.forEach((r,i)=>{
+    const a1=225*Math.PI/180, a2=315*Math.PI/180;
+    const x1=(cx+r*Math.cos(a1)).toFixed(2), y1=(cy+r*Math.sin(a1)).toFixed(2);
+    const x2=(cx+r*Math.cos(a2)).toFixed(2), y2=(cy+r*Math.sin(a2)).toFixed(2);
+    g+=`<path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}" fill="none" stroke="${i<level?on:off}" stroke-width="2" stroke-linecap="round"/>`;
+  });
+  g+=`<circle cx="9" cy="13" r="2" fill="${level>0?on:off}"/>`;
+  return `<svg width="18" height="16" viewBox="0 0 18 16" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+
+/* ================= 太空人（ui_art.cpp） ================= */
+function astronaut(){
+  const space='#DFF3FB', white='#FFFFFF', line='#94A3B8', suit='#CBD5E1', dark='#334155', hi='#93C5FD', red='#EF4444', blue='#38BDF8';
+  return `<svg width="56" height="56" viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="28" cy="28" r="26" fill="${space}"/>
+    <circle cx="13" cy="15" r="1" fill="${white}"/><circle cx="44" cy="19" r="1" fill="${white}"/><circle cx="16" cy="42" r="1" fill="${white}"/>
+    <rect x="9" y="30" width="7" height="15" rx="2" fill="${suit}"/>
+    <line x1="24" y1="44" x2="22" y2="51" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="32" y1="44" x2="34" y2="51" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="21" y1="33" x2="14" y2="41" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="35" y1="33" x2="43" y2="27" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>
+    <rect x="20" y="31" width="16" height="15" rx="4" fill="${white}" stroke="${line}" stroke-width="1"/>
+    <rect x="24" y="35" width="8" height="5" rx="1" fill="${blue}"/>
+    <circle cx="30" cy="37" r="1" fill="${red}"/>
+    <circle cx="28" cy="22" r="10" fill="${white}"/>
+    <circle cx="28" cy="22" r="10" fill="none" stroke="${line}" stroke-width="1"/>
+    <rect x="21" y="18" width="14" height="9" rx="4" fill="${dark}"/>
+    <rect x="23" y="19" width="5" height="3" rx="1" fill="${hi}"/>
+    <line x1="28" y1="12" x2="28" y2="8" stroke="#64748B" stroke-width="1"/>
+    <circle cx="28" cy="7" r="2" fill="${red}"/>
+  </svg>`;
+}
+
+/* ================= 通用顶栏 ================= */
+function topbar(title, back=true){
+  return `<div class="topbar">
+    ${back?`<div class="back"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M6.4 1.4 L2.8 5 L6.4 8.6" fill="none" stroke="#151A20" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`:''}
+    <div class="ttl ${back?'':'noback'}">${title}</div>
+    <div class="dot"></div>
+  </div>`;
+}
+
+/* ================= 各屏幕 ================= */
+
+/* 1. 启动页 */
+const sSplash = `<div class="scr">
+  <div style="position:absolute;left:36px;top:16px">${astronaut()}</div>
+  <div style="position:absolute;left:0;top:78px;width:128px;text-align:center;font-size:16px;font-weight:600;letter-spacing:.6px">ESP32-S3</div>
+  <div style="position:absolute;left:0;top:100px;width:128px;text-align:center;font-size:16px;color:#6E7781">智能控制</div>
+  <div style="position:absolute;left:53px;top:126px;width:22px;height:22px">
+    <svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#E3E7EC" stroke-width="2"/><path d="M 11 2 A 9 9 0 0 1 19.7 14" fill="none" stroke="#2DD4BF" stroke-width="2" stroke-linecap="round"/></svg>
+  </div>
+</div>`;
+
+/* 2/3. 主页 */
+function tile(id,color,name){
+  const bg=tileBg(color);
+  return `<div style="position:relative;width:38px;height:52px;border-radius:10px;background:${bg};border:1px solid ${rgba(color,0.30)};flex:none">
+    <div style="position:absolute;left:50%;top:4px;transform:translateX(-50%);width:24px;height:24px">${icon(id,color,bg)}</div>
+    <div style="position:absolute;left:0;bottom:2px;width:100%;text-align:center;font-size:16px;line-height:18px;color:#151A20">${name}</div>
+  </div>`;
+}
+const tilesTop = [
+  ['sun','#D97706','背光'], ['wifi','#2563EB','网络'], ['weather','#0284C7','天气'],
+  ['clock','#7C3AED','时钟'], ['stopwatch','#059669','秒表'], ['dice','#EA580C','骰子']
+].map(a=>tile(...a)).join('');
+const tilesBot = [
+  ['snake','#65A30D','贪吃'], ['brick','#DB2777','砖块'], ['bird','#F59E0B','小鸟'],
+  ['chip','#0891B2','系统'], ['upgrade','#0D9488','更新'], ['gear','#64748B','设置']
+].map(a=>tile(...a)).join('');
+
+function homeScr(scrolled){
+  return `<div class="scr">
+    <div style="position:absolute;left:6px;top:1px;font-size:16px;line-height:18px;font-weight:600;font-family:"Montserrat","Segoe UI",sans-serif">09:41</div>
+    <div style="position:absolute;right:4px;top:2px">${topWifi(3)}</div>
+    <div style="position:absolute;left:6px;top:25px;font-size:16px;line-height:18px;color:#0F766E;font-weight:600">你好</div>
+    <div style="position:absolute;right:6px;top:25px;font-size:16px;line-height:18px;color:#6E7781">11月7日</div>
+    <div style="position:absolute;left:2px;top:47px;width:124px;height:110px;overflow:hidden">
+      <div style="display:flex;flex-wrap:wrap;gap:6px 5px;align-content:flex-start;${scrolled?'transform:translateY(-116px);':''}">${tilesTop+tilesBot}</div>
+    </div>
+  </div>`;
+}
+
+/* 4. 天气 */
+const wdays = [ ['今天',1,'12°','3°'], ['明天',0,'14°','4°'], ['后天',1,'11°','5°'], ['第4天',2,'9°','4°'], ['第5天',0,'13°','2°'] ];
+function weatherScr(){
+  const rows = wdays.map(([d,k,t1,t2])=>`
+    <div style="position:relative;width:100%;height:21px;background:#F1F3F6;border-radius:4px;flex:none">
+      <div style="position:absolute;left:4px;top:0;height:21px;line-height:21px;font-size:16px">${d}</div>
+      <div style="position:absolute;left:42px;top:2.5px;width:16px;height:16px">${wi(k)}</div>
+      <div style="position:absolute;right:4px;top:0;height:21px;line-height:21px;font-size:16px">${t1}/${t2}</div>
+    </div>`).join('');
+  return `<div class="scr">
+    ${topbar('天气')}
+    <div class="content" style="padding:2px 6px 6px;display:flex;flex-direction:column;align-items:center">
+      <div style="position:relative;width:100%;height:18px;flex:none">
+        <div style="position:absolute;left:2px;top:0;height:18px;line-height:18px;font-size:16px">北京</div>
+        <div style="position:absolute;right:2px;top:0;height:18px;line-height:18px;font-size:16px;color:#6E7781">多云 12°</div>
+      </div>
+      ${rows}
+    </div>
+  </div>`;
+}
+
+/* 5. 设置 */
+function settingsScr(){
+  const pal=['#2DD4BF','#60A5FA','#FBBF24','#F472B6'];
+  const dots = pal.map((c,i)=>`<div style="width:20px;height:20px;border-radius:50%;background:${c};flex:none;${i===0?'border:2px solid #151A20;':''}${i===0?'outline:2px solid #2DD4BF;outline-offset:2px;':''}"></div>`).join('');
+  return `<div class="scr">
+    ${topbar('设置')}
+    <div class="content" style="padding:4px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="width:100%;font-size:16px;line-height:20px;color:#6E7781">主题色</div>
+      <div style="width:100%;height:24px;display:flex;align-items:center;gap:8px;padding-left:4px">${dots}</div>
+      <div class="rowbox"><span>息屏</span><span style="color:#6E7781">60秒</span></div>
+      <div class="rowbox"><span>恢复默认</span><span class="chev">›</span></div>
+      <div style="width:100%;text-align:center;font-size:16px;line-height:20px;color:#6E7781">摇杆选择</div>
+    </div>
+  </div>`;
+}
+
+/* 6. 背光 */
+function brightScr(){
+  const cx=31, cy=31, r=28, circ=2*Math.PI*r, sweep=0.75*circ, prog=0.789*sweep;
+  const gauge = `<svg width="62" height="62" viewBox="0 0 62 62">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#F1F3F6" stroke-width="6" stroke-dasharray="${sweep} ${circ}" transform="rotate(135 ${cx} ${cy})"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2DD4BF" stroke-width="6" stroke-dasharray="${prog} ${circ}" transform="rotate(135 ${cx} ${cy})"/>
+  </svg>`;
+  return `<div class="scr">
+    ${topbar('背光')}
+    <div class="content">
+      <div style="position:absolute;left:33px;top:6px;width:62px;height:62px">${gauge}
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;font-family:"Montserrat","Segoe UI",sans-serif">80%</div>
+      </div>
+      <div style="position:absolute;left:11px;top:70px;width:106px;height:8px;border-radius:4px;background:#F1F3F6">
+        <div style="position:absolute;left:0;top:0;width:84px;height:8px;border-radius:4px;background:#2DD4BF"></div>
+        <div style="position:absolute;left:79px;top:-2px;width:12px;height:12px;border-radius:50%;background:#151A20"></div>
+      </div>
+      <div style="position:absolute;left:7px;top:84px;width:114px;height:24px;display:flex;gap:6px">
+        <div class="btn">低</div><div class="btn">中</div><div class="btn">高</div>
+      </div>
+      <div style="position:absolute;left:0;top:110px;width:128px;text-align:center;font-size:16px;line-height:22px;color:#6E7781">按下调节</div>
+    </div>
+  </div>`;
+}
+
+/* 7. 骰子 */
+function diceScr(){
+  const pips=[[18,18],[46,18],[32,32],[18,46],[46,46]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="#0F766E"/>`).join('');
+  return `<div class="scr">
+    ${topbar('随机数')}
+    <div class="content" style="display:flex;flex-direction:column;align-items:center;gap:6px">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <rect x="2" y="2" width="60" height="60" rx="12" fill="#FFFFFF" stroke="#151A20" stroke-width="2"/>
+        ${pips}
+      </svg>
+      <div style="width:96px;height:26px;border-radius:8px;background:#F1F3F6;border:1px solid #E3E7EC;display:flex;align-items:center;justify-content:center;font-size:16px">摇一摇</div>
+    </div>
+  </div>`;
+}
+
+/* 8. 贪吃蛇 */
+function snakeCanvas(){
+  const cells=[[8,5],[7,5],[6,5],[5,5],[5,6],[4,6]];
+  let g='';
+  cells.forEach(([x,y],i)=>{ g+=`<rect x="${x*8}" y="${y*8}" width="7" height="7" rx="2" fill="${i===0?'#0F766E':'#2DD4BF'}"/>`; });
+  g+=`<rect x="${11*8+1}" y="${2*8+1}" width="6" height="6" rx="3" fill="#E11D48"/>`;
+  return `<div style="width:112px;height:88px;border-radius:6px;border:1px solid #E3E7EC;background:#fff;overflow:hidden;flex:none">
+    <svg width="112" height="88" viewBox="0 0 112 88" xmlns="http://www.w3.org/2000/svg">${g}</svg>
+  </div>`;
+}
+function snakeScr(){
+  return `<div class="scr">
+    ${topbar('贪吃蛇', false)}
+    <div class="content" style="padding:0;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="height:22px;line-height:22px;font-size:16px">得分 3 · 最高 12</div>
+      ${snakeCanvas()}
+      <div style="height:22px;line-height:22px;font-size:16px;color:#6E7781">暂停·长按退出</div>
+    </div>
+  </div>`;
+}
+
+/* 9. 打砖块 */
+function brickCanvas(){
+  const rows=['#2DD4BF','#0EA5E9','#8B5CF6'];
+  const dead=new Set(['0-2','1-4','2-0']);
+  let g='';
+  for(let r=0;r<3;r++)for(let c=0;c<5;c++){
+    if(dead.has(r+'-'+c))continue;
+    g+=`<rect x="${2+c*22}" y="${8+r*8}" width="20" height="6" rx="2" fill="${rows[r]}"/>`;
+  }
+  g+=`<rect x="50" y="82" width="26" height="4" rx="2" fill="#151A20"/>`;
+  g+=`<rect x="60" y="44" width="3" height="3" rx="2" fill="#E11D48"/>`;
+  return `<div style="width:112px;height:88px;border-radius:6px;border:1px solid #E3E7EC;background:#fff;overflow:hidden;flex:none">
+    <svg width="112" height="88" viewBox="0 0 112 88" xmlns="http://www.w3.org/2000/svg">${g}</svg>
+  </div>`;
+}
+function brickScr(){
+  return `<div class="scr">
+    ${topbar('打砖块', false)}
+    <div class="content" style="padding:0;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="height:22px;line-height:22px;font-size:16px">得分 30 · 生命 2</div>
+      ${brickCanvas()}
+      <div style="height:22px;line-height:22px;font-size:16px;color:#6E7781">暂停·长按退出</div>
+    </div>
+  </div>`;
+}
+
+/* 10. 像素鸟 */
+function birdCanvas(){
+  const pipes=[[46,18],[88,30]];
+  let g=`<rect x="0" y="0" width="112" height="88" fill="#E8F4FD"/>`;
+  pipes.forEach(([px,gy])=>{
+    g+=`<rect x="${px}" y="0" width="12" height="${gy}" rx="2" fill="#22C55E"/>`;
+    g+=`<rect x="${px}" y="${gy+34}" width="12" height="${82-(gy+34)}" rx="2" fill="#22C55E"/>`;
+  });
+  g+=`<rect x="0" y="82" width="112" height="6" fill="#C7D2DE"/>`;
+  const bx=26, by=40;
+  g+=`<rect x="${bx}" y="${by}" width="8" height="8" rx="3" fill="#F59E0B"/>`;
+  g+=`<rect x="${bx+4}" y="${by+2}" width="3" height="3" rx="1" fill="#FFFFFF"/>`;
+  g+=`<rect x="${bx+5}" y="${by+3}" width="1" height="1" fill="#111827"/>`;
+  g+=`<rect x="${bx+8}" y="${by+4}" width="3" height="2" fill="#EF4444"/>`;
+  return `<div style="width:112px;height:88px;border-radius:6px;border:1px solid #E3E7EC;background:#E8F4FD;overflow:hidden;flex:none">
+    <svg width="112" height="88" viewBox="0 0 112 88" xmlns="http://www.w3.org/2000/svg">${g}</svg>
+  </div>`;
+}
+function birdScr(){
+  return `<div class="scr">
+    ${topbar('像素鸟', false)}
+    <div class="content" style="padding:0;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="height:22px;line-height:22px;font-size:16px">得分 2 · 最高 5</div>
+      ${birdCanvas()}
+      <div style="height:22px;line-height:22px;font-size:16px;color:#6E7781">点击起飞</div>
+    </div>
+  </div>`;
+}
+
+/* ================= 渲染 ================= */
+const screens = [
+  [sSplash,      '启动页', 'Splash · 代码绘制太空人'],
+  [homeScr(false),'主页',   'Home · 12 宫格（上）'],
+  [homeScr(true), '主页',   'Home · 12 宫格（滚动后）'],
+  [weatherScr(), '天气',   'Weather · IP 定位 5 日预报'],
+  [settingsScr(),'设置',   'Settings · 主题色'],
+  [brightScr(),  '背光',   'Backlight · PWM 调光'],
+  [diceScr(),    '骰子',   'Dice · 随机数'],
+  [snakeScr(),   '贪吃蛇', 'Snake · 摇杆控制'],
+  [brickScr(),   '打砖块', 'Breakout · 打砖块'],
+  [birdScr(),    '像素鸟', 'Flappy · 像素鸟'],
+];
+document.getElementById('grid').innerHTML = screens.map(([svg,cn,en])=>`
+  <div class="cell">
+    <div class="device"><div class="vp">${svg}</div></div>
+    <div class="cap"><b>${cn}</b><span>${en}</span></div>
+  </div>`).join('');
+</script>
+</body>
+</html>

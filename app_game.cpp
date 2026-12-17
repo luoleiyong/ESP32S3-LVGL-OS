@@ -72,7 +72,7 @@ static void gameReset() {
   char buf[32];
   snprintf(buf, sizeof(buf), "得分 0 · 最高 %d", s_best);
   lv_label_set_text(s_scoreLbl, buf);
-  lv_label_set_text(s_hint, "点击暂停，长按返回");
+  lv_label_set_text(s_hint, "暂停·长按退出");
 }
 
 static void gameOver() {
@@ -166,7 +166,7 @@ static void gameClickCb(lv_event_t *e) {
     gameReset();
   } else {
     s_pause = !s_pause;
-    lv_label_set_text(s_hint, s_pause ? "已暂停，点击继续" : "点击暂停，长按返回");
+    lv_label_set_text(s_hint, s_pause ? "已暂停 点击继续" : "暂停·长按退出");
   }
 }
 
@@ -194,7 +194,10 @@ void uiGameCreate() {
   lv_obj_t *content = uiContent(uiGame.scr, false);
   lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(content, UI_SP_S, 0);
+  /* 136px 内容区要放下「得分 + 112x88 画布 + 提示」三行（22+2+88+2+22=136），
+   * 默认 6px 内边距会把提示行裁掉，这里收紧到 0 边距 / 2px 行距 */
+  lv_obj_set_style_pad_all(content, 0, 0);
+  lv_obj_set_style_pad_row(content, UI_SP_XS, 0);
 
   s_scoreLbl = uiLabel(content, "得分 0 · 最高 0", &ui_font_16, COL_TEXT);
 

@@ -112,7 +112,8 @@ void uiSettingsCreate() {
     s_dots[i] = dot;
   }
 
-  lv_obj_t *timeoutRow = uiRow(content, uiSettings.group, "自动息屏", kTimeoutNames[g_cfg.timeoutIdx],
+  /* 行宽 116px 放不下「自动息屏」+「60秒」，缩短成「息屏」避免左右文字挤压 */
+  lv_obj_t *timeoutRow = uiRow(content, uiSettings.group, "息屏", kTimeoutNames[g_cfg.timeoutIdx],
                                timeoutCb, NULL);
   s_timeoutValue = lv_obj_get_child(timeoutRow, 1);
 

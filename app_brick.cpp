@@ -89,13 +89,13 @@ static void brickReset() {
   s_brickPause = false;
 
   lv_label_set_text(s_brickScore, "得分 0 · 生命 3");
-  lv_label_set_text(s_brickHint, "点击暂停，长按返回");
+  lv_label_set_text(s_brickHint, "暂停·长按退出");
   brickDraw();
 }
 
 static void brickOver() {
   s_brickOver = true;
-  lv_label_set_text(s_brickHint, "结束，点击重来");
+  lv_label_set_text(s_brickHint, "结束·点击重来");
 }
 
 static void brickStep() {
@@ -191,7 +191,7 @@ static void brickClickCb(lv_event_t *e) {
     brickReset();
   } else {
     s_brickPause = !s_brickPause;
-    lv_label_set_text(s_brickHint, s_brickPause ? "已暂停，点击继续" : "点击暂停，长按返回");
+    lv_label_set_text(s_brickHint, s_brickPause ? "已暂停 点击继续" : "暂停·长按退出");
   }
 }
 
@@ -212,7 +212,8 @@ void uiBrickCreate() {
   lv_obj_t *content = uiContent(uiBrick.scr, false);
   lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(content, UI_SP_S, 0);
+  lv_obj_set_style_pad_all(content, 0, 0);
+  lv_obj_set_style_pad_row(content, UI_SP_XS, 0);
 
   s_brickScore = uiLabel(content, "得分 0 · 生命 3", &ui_font_16, COL_TEXT);
 

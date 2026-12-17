@@ -2,7 +2,9 @@
 
 基于 **ESP32-S3 + ST7735S 1.8" 128×160 TFT + 五向摇杆** 的 LVGL 8.3 嵌入式小系统，白底浅色主题，支持 Wi-Fi 配网、天气、小游戏、在线升级（OTA）等。
 
-![UI 预览](docs/ui-preview.jpg)
+![UI 预览](docs/ui-preview.png)
+
+> 预览图由 `docs/ui-preview.html` 按 `ui_common.h` 的颜色令牌与各页面布局代码 1:1 渲染生成，非概念图。
 
 ## 功能
 

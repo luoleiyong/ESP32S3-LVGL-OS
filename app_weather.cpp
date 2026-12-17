@@ -159,7 +159,9 @@ void uiWeatherCreate() {
 
   uiTopBar(&uiWeather, "天气", &uiHome);
 
-  lv_obj_t *content = uiContent(uiWeather.scr, false);
+  /* 头部 + 5 天 + 刷新按钮合计 145px，超过 136px 内容区，
+   * 允许纵向滚动，否则「立即刷新」会被裁掉 */
+  lv_obj_t *content = uiContent(uiWeather.scr, true);
   lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_row(content, 0, 0);

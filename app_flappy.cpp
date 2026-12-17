@@ -89,14 +89,14 @@ static void flapReset() {
   char buf[40];
   snprintf(buf, sizeof(buf), "得分 0 · 最高 %d", s_flapBest);
   lv_label_set_text(s_flapScore, buf);
-  lv_label_set_text(s_flapHint, "点击起飞，长按返回");
+  lv_label_set_text(s_flapHint, "点击起飞");
   flapDraw();
 }
 
 static void flapOver() {
   s_flapOver = true;
   if (s_flapScoreVal > s_flapBest) s_flapBest = s_flapScoreVal;
-  lv_label_set_text(s_flapHint, "撞了，点击重来");
+  lv_label_set_text(s_flapHint, "撞了·点击重来");
 }
 
 static void flapStep() {
@@ -163,7 +163,7 @@ static void flapClickCb(lv_event_t *e) {
   }
   s_started = true;
   s_birdV = JUMP;
-  lv_label_set_text(s_flapHint, "长按返回");
+  lv_label_set_text(s_flapHint, "长按退出");
 }
 
 static void flapLongCb(lv_event_t *e) {
@@ -183,7 +183,8 @@ void uiFlappyCreate() {
   lv_obj_t *content = uiContent(uiFlappy.scr, false);
   lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(content, UI_SP_S, 0);
+  lv_obj_set_style_pad_all(content, 0, 0);
+  lv_obj_set_style_pad_row(content, UI_SP_XS, 0);
 
   s_flapScore = uiLabel(content, "得分 0 · 最高 0", &ui_font_16, COL_TEXT);
 
